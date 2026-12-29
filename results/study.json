@@ -1,0 +1,883 @@
+{
+  "connection_sizes": {
+    "ASK": {
+      "rules": {
+        "first": {
+          "with_six_amp": {
+            "missed_energy_pct": [
+              5.4013,
+              2.0161,
+              0.9828,
+              0.4375,
+              0.1878,
+              0.0721,
+              0.0256
+            ],
+            "short_sessions": [
+              793,
+              437,
+              253,
+              149,
+              72,
+              33,
+              13
+            ],
+            "worst_missing_kwh": [
+              66.5512,
+              61.2192,
+              37.1028,
+              12.9113,
+              7.9312,
+              6.4839,
+              2.872
+            ]
+          },
+          "without_six_amp": {
+            "missed_energy_pct": [
+              4.8367,
+              1.9735,
+              0.997,
+              0.4234,
+              0.1732,
+              0.0712,
+              0.0177
+            ],
+            "short_sessions": [
+              762,
+              435,
+              255,
+              152,
+              70,
+              33,
+              10
+            ],
+            "worst_missing_kwh": [
+              66.6019,
+              57.0966,
+              37.7167,
+              13.3262,
+              7.9312,
+              6.4839,
+              2.69
+            ]
+          }
+        },
+        "leaving": {
+          "with_six_amp": {
+            "missed_energy_pct": [
+              1.0172,
+              0.1205,
+              0.0084,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "short_sessions": [
+              141,
+              19,
+              2,
+              0,
+              0,
+              0,
+              0
+            ],
+            "worst_missing_kwh": [
+              46.3155,
+              28.0862,
+              4.3252,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "without_six_amp": {
+            "missed_energy_pct": [
+              0.8153,
+              0.1174,
+              0.0062,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "short_sessions": [
+              127,
+              19,
+              2,
+              0,
+              0,
+              0,
+              0
+            ],
+            "worst_missing_kwh": [
+              35.5992,
+              27.9237,
+              2.9006,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "share": {
+          "with_six_amp": {
+            "missed_energy_pct": [
+              4.5716,
+              1.5232,
+              0.548,
+              0.2117,
+              0.0809,
+              0.0328,
+              0.0026
+            ],
+            "short_sessions": [
+              823,
+              408,
+              173,
+              80,
+              36,
+              19,
+              3
+            ],
+            "worst_missing_kwh": [
+              53.9222,
+              36.7084,
+              22.5963,
+              10.725,
+              5.7503,
+              3.214,
+              0.821
+            ]
+          },
+          "without_six_amp": {
+            "missed_energy_pct": [
+              4.5553,
+              1.4897,
+              0.5663,
+              0.211,
+              0.0726,
+              0.0284,
+              0.0035
+            ],
+            "short_sessions": [
+              735,
+              294,
+              121,
+              64,
+              24,
+              11,
+              4
+            ],
+            "worst_missing_kwh": [
+              55.7481,
+              40.036,
+              20.4406,
+              10.2793,
+              6.152,
+              3.8107,
+              1.0783
+            ]
+          }
+        }
+      },
+      "sizes_kw": [
+        12,
+        16,
+        20,
+        24,
+        28,
+        32,
+        40
+      ]
+    },
+    "TRO_R": {
+      "rules": {
+        "first": {
+          "with_six_amp": {
+            "missed_energy_pct": [
+              28.8342,
+              17.9222,
+              11.2241,
+              7.2756,
+              4.7648,
+              3.1652,
+              1.4493
+            ],
+            "short_sessions": [
+              2525,
+              1814,
+              1258,
+              935,
+              723,
+              552,
+              328
+            ],
+            "worst_missing_kwh": [
+              78.8,
+              74.4,
+              74.4,
+              73.4437,
+              64.2621,
+              48.7457,
+              26.2175
+            ]
+          },
+          "without_six_amp": {
+            "missed_energy_pct": [
+              27.6468,
+              17.6151,
+              11.1926,
+              7.2475,
+              4.7208,
+              3.1058,
+              1.4148
+            ],
+            "short_sessions": [
+              2470,
+              1786,
+              1256,
+              935,
+              719,
+              543,
+              323
+            ],
+            "worst_missing_kwh": [
+              77.8232,
+              74.4,
+              74.4,
+              73.4437,
+              64.2621,
+              48.5515,
+              26.161
+            ]
+          }
+        },
+        "leaving": {
+          "with_six_amp": {
+            "missed_energy_pct": [
+              24.6664,
+              12.5267,
+              5.2894,
+              2.2919,
+              0.9526,
+              0.4215,
+              0.0515
+            ],
+            "short_sessions": [
+              2137,
+              1159,
+              533,
+              236,
+              116,
+              57,
+              12
+            ],
+            "worst_missing_kwh": [
+              68.0857,
+              66.8649,
+              58.8799,
+              57.9145,
+              53.3151,
+              35.4488,
+              21.1318
+            ]
+          },
+          "without_six_amp": {
+            "missed_energy_pct": [
+              23.4351,
+              12.1768,
+              5.2636,
+              2.2778,
+              0.9355,
+              0.4042,
+              0.0486
+            ],
+            "short_sessions": [
+              2043,
+              1129,
+              530,
+              235,
+              115,
+              55,
+              11
+            ],
+            "worst_missing_kwh": [
+              68.0857,
+              66.8649,
+              58.8799,
+              57.9115,
+              51.5284,
+              35.4488,
+              21.1115
+            ]
+          }
+        },
+        "share": {
+          "with_six_amp": {
+            "missed_energy_pct": [
+              28.212,
+              18.2805,
+              11.5535,
+              7.2585,
+              4.7312,
+              3.2455,
+              1.6168
+            ],
+            "short_sessions": [
+              2661,
+              1882,
+              1380,
+              1024,
+              777,
+              597,
+              339
+            ],
+            "worst_missing_kwh": [
+              71.4917,
+              67.9839,
+              63.2384,
+              59.0334,
+              56.8328,
+              51.6116,
+              33.4024
+            ]
+          },
+          "without_six_amp": {
+            "missed_energy_pct": [
+              28.2087,
+              18.2714,
+              11.5589,
+              7.2799,
+              4.7343,
+              3.2455,
+              1.6168
+            ],
+            "short_sessions": [
+              2650,
+              1875,
+              1374,
+              1018,
+              777,
+              597,
+              339
+            ],
+            "worst_missing_kwh": [
+              71.4213,
+              68.1822,
+              64.9169,
+              61.5306,
+              57.1737,
+              51.6116,
+              33.4024
+            ]
+          }
+        }
+      },
+      "sizes_kw": [
+        12,
+        16,
+        20,
+        24,
+        28,
+        32,
+        40
+      ]
+    }
+  },
+  "garage_size": {
+    "by_size": {
+      "10": {
+        "first": {
+          "median_kw_per_car": 2.0005,
+          "p95_kw_per_car": 3.0117
+        },
+        "leaving": {
+          "median_kw_per_car": 1.3465,
+          "p95_kw_per_car": 1.9617
+        },
+        "plug": {
+          "median_kw_per_car": 2.5316,
+          "p95_kw_per_car": 3.4472
+        },
+        "share": {
+          "median_kw_per_car": 2.0117,
+          "p95_kw_per_car": 2.7617
+        }
+      },
+      "20": {
+        "first": {
+          "median_kw_per_car": 1.6109,
+          "p95_kw_per_car": 2.1017
+        },
+        "leaving": {
+          "median_kw_per_car": 0.9264,
+          "p95_kw_per_car": 1.3156
+        },
+        "plug": {
+          "median_kw_per_car": 1.9793,
+          "p95_kw_per_car": 2.3199
+        },
+        "share": {
+          "median_kw_per_car": 1.561,
+          "p95_kw_per_car": 2.0732
+        }
+      },
+      "40": {
+        "first": {
+          "median_kw_per_car": 1.212,
+          "p95_kw_per_car": 1.5961
+        },
+        "leaving": {
+          "median_kw_per_car": 0.6899,
+          "p95_kw_per_car": 0.9384
+        },
+        "plug": {
+          "median_kw_per_car": 1.4684,
+          "p95_kw_per_car": 1.7944
+        },
+        "share": {
+          "median_kw_per_car": 1.2064,
+          "p95_kw_per_car": 1.6194
+        }
+      },
+      "5": {
+        "first": {
+          "median_kw_per_car": 2.5496,
+          "p95_kw_per_car": 4.1548
+        },
+        "leaving": {
+          "median_kw_per_car": 2.1112,
+          "p95_kw_per_car": 2.9069
+        },
+        "plug": {
+          "median_kw_per_car": 3.4787,
+          "p95_kw_per_car": 5.0786
+        },
+        "share": {
+          "median_kw_per_car": 2.4319,
+          "p95_kw_per_car": 4.27
+        }
+      },
+      "80": {
+        "first": {
+          "median_kw_per_car": 1.0165,
+          "p95_kw_per_car": 1.29
+        },
+        "leaving": {
+          "median_kw_per_car": 0.582,
+          "p95_kw_per_car": 0.7865
+        },
+        "plug": {
+          "median_kw_per_car": 1.1508,
+          "p95_kw_per_car": 1.4338
+        },
+        "share": {
+          "median_kw_per_car": 1.0236,
+          "p95_kw_per_car": 1.3056
+        }
+      }
+    },
+    "draws": 40,
+    "note": "Each selected car's window is shifted to start at hour 0; 40 draws.",
+    "seed": 0,
+    "sizes_cars": [
+      5,
+      10,
+      20,
+      40,
+      80
+    ],
+    "window": "four weeks, Monday aligned, October to January, inside each car's record, at least one session"
+  },
+  "garages": {
+    "ASK": {
+      "cars": 21,
+      "end_date": "2020-02-03",
+      "max_cars_together": 17,
+      "mean_draw_kw": 6.0455,
+      "needed_kw": {
+        "best_possible": 19.1972,
+        "first": 46.1543,
+        "leaving": 21.0242,
+        "plug": 63.7015,
+        "share": 47.5254
+      },
+      "sessions": 6371,
+      "start_date": "2018-11-15",
+      "sum_car_power_kw": 122.9263
+    },
+    "BAR": {
+      "cars": 8,
+      "end_date": "2020-02-03",
+      "max_cars_together": 8,
+      "mean_draw_kw": 1.7118,
+      "needed_kw": {
+        "best_possible": 10.8666,
+        "first": 15.4966,
+        "leaving": 14.4556,
+        "plug": 21.0416,
+        "share": 16.8074
+      },
+      "sessions": 1969,
+      "start_date": "2018-09-07",
+      "sum_car_power_kw": 30.6288
+    },
+    "BAR_2": {
+      "cars": 6,
+      "end_date": "2021-08-06",
+      "max_cars_together": 5,
+      "mean_draw_kw": 1.3018,
+      "needed_kw": {
+        "best_possible": 12.2796,
+        "first": 18.8386,
+        "leaving": 14.5129,
+        "plug": 27.8039,
+        "share": 15.2453
+      },
+      "sessions": 1027,
+      "start_date": "2020-02-04",
+      "sum_car_power_kw": 41.4745
+    },
+    "BER": {
+      "cars": 8,
+      "end_date": "2020-02-03",
+      "max_cars_together": 5,
+      "mean_draw_kw": 1.8266,
+      "needed_kw": {
+        "best_possible": 7.0303,
+        "first": 12.0097,
+        "leaving": 7.4905,
+        "plug": 13.5006,
+        "share": 12.874
+      },
+      "sessions": 308,
+      "start_date": "2019-10-31",
+      "sum_car_power_kw": 25.7852
+    },
+    "BOD": {
+      "cars": 6,
+      "end_date": "2020-02-02",
+      "max_cars_together": 4,
+      "mean_draw_kw": 0.7629,
+      "needed_kw": {
+        "best_possible": 10.9958,
+        "first": 17.414,
+        "leaving": 12.8305,
+        "plug": 25.6784,
+        "share": 15.6927
+      },
+      "sessions": 508,
+      "start_date": "2018-10-29",
+      "sum_car_power_kw": 49.4588
+    },
+    "KRO": {
+      "cars": 8,
+      "end_date": "2021-05-06",
+      "max_cars_together": 7,
+      "mean_draw_kw": 3.2978,
+      "needed_kw": {
+        "best_possible": 21.1352,
+        "first": 33.9515,
+        "leaving": 21.465,
+        "plug": 42.6438,
+        "share": 37.6889
+      },
+      "sessions": 476,
+      "start_date": "2021-01-15",
+      "sum_car_power_kw": 61.1491
+    },
+    "OSL_1": {
+      "cars": 14,
+      "end_date": "2020-02-02",
+      "max_cars_together": 6,
+      "mean_draw_kw": 3.4094,
+      "needed_kw": {
+        "best_possible": 16.1619,
+        "first": 26.6789,
+        "leaving": 19.6822,
+        "plug": 34.4201,
+        "share": 28.3126
+      },
+      "sessions": 449,
+      "start_date": "2019-10-08",
+      "sum_car_power_kw": 101.5314
+    },
+    "OSL_2": {
+      "cars": 4,
+      "end_date": "2020-02-02",
+      "max_cars_together": 3,
+      "mean_draw_kw": 1.4013,
+      "needed_kw": {
+        "best_possible": 10.7842,
+        "first": 20.9678,
+        "leaving": 10.7842,
+        "plug": 24.8202,
+        "share": 20.9235
+      },
+      "sessions": 123,
+      "start_date": "2019-11-25",
+      "sum_car_power_kw": 34.3069
+    },
+    "OSL_S": {
+      "cars": 27,
+      "end_date": "2020-02-03",
+      "max_cars_together": 16,
+      "mean_draw_kw": 6.6937,
+      "needed_kw": {
+        "best_possible": 16.9485,
+        "first": 32.6315,
+        "leaving": 25.5111,
+        "plug": 38.5978,
+        "share": 31.6881
+      },
+      "sessions": 9155,
+      "start_date": "2018-02-06",
+      "sum_car_power_kw": 93.5536
+    },
+    "OSL_T": {
+      "cars": 60,
+      "end_date": "2021-03-29",
+      "max_cars_together": 18,
+      "mean_draw_kw": 6.1601,
+      "needed_kw": {
+        "best_possible": 31.2721,
+        "first": 57.8453,
+        "leaving": 34.7054,
+        "plug": 60.1205,
+        "share": 57.5729
+      },
+      "sessions": 5298,
+      "start_date": "2019-11-15",
+      "sum_car_power_kw": 413.341
+    },
+    "TRO": {
+      "cars": 23,
+      "end_date": "2020-02-03",
+      "max_cars_together": 10,
+      "mean_draw_kw": 3.6414,
+      "needed_kw": {
+        "best_possible": 23.812,
+        "first": 38.2793,
+        "leaving": 24.3398,
+        "plug": 49.1611,
+        "share": 41.9745
+      },
+      "sessions": 2166,
+      "start_date": "2019-03-08",
+      "sum_car_power_kw": 157.1
+    },
+    "TRO_R": {
+      "cars": 76,
+      "end_date": "2020-01-31",
+      "max_cars_together": 34,
+      "mean_draw_kw": 8.7954,
+      "needed_kw": {
+        "best_possible": 40.0385,
+        "first": 83.496,
+        "leaving": 55.3855,
+        "plug": 102.4811,
+        "share": 93.2395
+      },
+      "sessions": 6649,
+      "start_date": "2018-12-21",
+      "sum_car_power_kw": 407.2921
+    }
+  },
+  "meta": {
+    "data": "data/sessions.csv.gz",
+    "date": "2026-12-29",
+    "package": "evgarage",
+    "script": "examples/run_study.py",
+    "sessions": 34499,
+    "sites": 12,
+    "title": "ev-garage-limit study results",
+    "version": "0.1.0"
+  },
+  "slack_ask": {
+    "bins_h": [
+      {
+        "count": 640,
+        "range_h": "0-0.1"
+      },
+      {
+        "count": 803,
+        "range_h": "0.1-1"
+      },
+      {
+        "count": 416,
+        "range_h": "1-2"
+      },
+      {
+        "count": 398,
+        "range_h": "2-4"
+      },
+      {
+        "count": 725,
+        "range_h": "4-8"
+      },
+      {
+        "count": 2481,
+        "range_h": "8-16"
+      },
+      {
+        "count": 908,
+        "range_h": ">=16"
+      }
+    ],
+    "definition": "stay_h - energy_kwh / power_kw",
+    "lt_hours": {
+      "0.1": 640,
+      "0.5": 1091,
+      "1.0": 1443,
+      "16.0": 5463,
+      "2.0": 1859,
+      "24.0": 6117,
+      "4.0": 2257,
+      "8.0": 2982
+    },
+    "max_h": 115.8618,
+    "mean_h": 9.3926,
+    "median_h": 8.6897,
+    "min_h": 0.0,
+    "p90_h": 17.8705,
+    "p95_h": 21.757,
+    "p99_h": 51.2488,
+    "sessions": 6371
+  },
+  "what_if": {
+    "ASK": {
+      "baseline": {
+        "best_possible": 19.1972,
+        "first": 46.1543,
+        "leaving": 21.0242,
+        "plug": 63.7015,
+        "share": 47.5254
+      },
+      "energy_1_5x": {
+        "best_possible": 28.9189,
+        "first": 64.3101,
+        "leaving": 31.9416,
+        "plug": 73.7826,
+        "share": 69.6924
+      },
+      "every_car_11_kw": {
+        "best_possible": 19.0727,
+        "first": 56.8329,
+        "leaving": 21.6774,
+        "plug": 88.0,
+        "share": 50.1605
+      }
+    },
+    "TRO_R": {
+      "baseline": {
+        "best_possible": 40.0385,
+        "first": 83.496,
+        "leaving": 55.3855,
+        "plug": 102.4811,
+        "share": 93.2395
+      },
+      "energy_1_5x": {
+        "best_possible": 55.4335,
+        "first": 106.1353,
+        "leaving": 83.1936,
+        "plug": 120.4918,
+        "share": 120.3526
+      },
+      "every_car_11_kw": {
+        "best_possible": 34.8295,
+        "first": 98.4858,
+        "leaving": 43.4172,
+        "plug": 165.0,
+        "share": 76.6505
+      }
+    }
+  },
+  "wrong_leaving_times": {
+    "by_size_kw": {
+      "20": {
+        "0.5": {
+          "max_short": 4,
+          "mean_short": 2.55,
+          "min_short": 1
+        },
+        "1.0": {
+          "max_short": 9,
+          "mean_short": 5.75,
+          "min_short": 3
+        },
+        "2.0": {
+          "max_short": 17,
+          "mean_short": 11.7,
+          "min_short": 7
+        },
+        "4.0": {
+          "max_short": 32,
+          "mean_short": 20.55,
+          "min_short": 11
+        }
+      },
+      "24": {
+        "0.5": {
+          "max_short": 1,
+          "mean_short": 0.5,
+          "min_short": 0
+        },
+        "1.0": {
+          "max_short": 3,
+          "mean_short": 1.0,
+          "min_short": 0
+        },
+        "2.0": {
+          "max_short": 4,
+          "mean_short": 2.5,
+          "min_short": 0
+        },
+        "4.0": {
+          "max_short": 9,
+          "mean_short": 5.0,
+          "min_short": 2
+        }
+      },
+      "28": {
+        "0.5": {
+          "max_short": 0,
+          "mean_short": 0.0,
+          "min_short": 0
+        },
+        "1.0": {
+          "max_short": 1,
+          "mean_short": 0.15,
+          "min_short": 0
+        },
+        "2.0": {
+          "max_short": 1,
+          "mean_short": 0.65,
+          "min_short": 0
+        },
+        "4.0": {
+          "max_short": 3,
+          "mean_short": 1.4,
+          "min_short": 0
+        }
+      }
+    },
+    "note": "Stated departure = real departure + normal(0, sigma); cars leave at real time.",
+    "rule": "leaving",
+    "seeds": 20,
+    "sigmas_h": [
+      0.5,
+      1.0,
+      2.0,
+      4.0
+    ],
+    "site": "ASK",
+    "sizes_kw": [
+      20,
+      24,
+      28
+    ]
+  }
+}

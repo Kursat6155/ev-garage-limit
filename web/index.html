@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How much grid does a garage full of electric cars need?</title>
+<meta name="description" content="21 real electric cars, one shared cable. Pick a cable size and a rule, then watch a real week of charging.">
+<link rel="canonical" href="https://kursat6155.github.io/ev-garage-limit/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="How much grid does a garage full of electric cars need?">
+<meta property="og:description" content="21 real electric cars, one shared cable. Pick a cable size and a rule, then watch a real week.">
+<meta property="og:url" content="https://kursat6155.github.io/ev-garage-limit/">
+<meta property="og:image" content="https://kursat6155.github.io/ev-garage-limit/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f3f5f4">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='4' y='11' width='24' height='12' rx='3' fill='%230072B2' stroke='%2314213a' stroke-width='2'/><circle cx='10' cy='23' r='3' fill='%2314213a'/><circle cx='22' cy='23' r='3' fill='%2314213a'/><path d='M16 6l-3 6h4l-2 5 5-7h-4l3-4z' fill='%23fff3bd' stroke='%2314213a' stroke-width='1'/></svg>">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="js/app.mjs"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>How much grid does a garage full of electric cars need?</h1>
+    <p class="lead">21 real cars, one shared cable. Pick a cable size and a rule, then watch a real week.</p>
+  </header>
+
+  <p id="load-error" class="error" role="alert" hidden></p>
+
+  <section class="controls panel" aria-labelledby="controls-title">
+    <h2 id="controls-title" class="sr-only">Cable size and charging rule</h2>
+    <div class="control-row">
+      <label for="cable">Cable size: <output id="cable-value" for="cable">24 kW</output></label>
+      <input type="range" id="cable" min="8" max="70" step="1" value="24" aria-describedby="rule-explain">
+    </div>
+    <div class="rule-group" role="group" aria-label="Charging rule">
+      <button type="button" class="rule-btn" data-rule="plug" aria-pressed="false">Everyone at once</button>
+      <button type="button" class="rule-btn" data-rule="share" aria-pressed="true">Share equally</button>
+      <button type="button" class="rule-btn" data-rule="first" aria-pressed="false">First come, first served</button>
+      <button type="button" class="rule-btn" data-rule="leaving" aria-pressed="false">Leaving first</button>
+    </div>
+    <p id="rule-explain" class="rule-explain">All parked cars get the same power; unused share from a slower charger goes to the others.</p>
+    <p id="working" class="working" role="status" hidden>Working…</p>
+  </section>
+
+  <section class="result panel" id="result" aria-live="polite" aria-atomic="true" aria-label="Result over all 14 months">
+    <div class="stats stats-result">
+      <div class="stat">
+        <span class="stat-label">Sessions left short:</span>
+        <strong id="stat-short">64 of 6,371</strong>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Worst session missing:</span>
+        <strong><span id="stat-worst">10.28</span> <small>kWh</small></strong>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Energy delivered:</span>
+        <strong><span id="stat-delivered">99.79</span> <small>%</small></strong>
+      </div>
+    </div>
+    <p id="verdict" class="verdict">64 sessions ended with too little.</p>
+    <p class="hint result-hint">A session is short when more than 0.1 kWh is missing at departure.</p>
+  </section>
+
+  <section class="week-section" aria-labelledby="week-title">
+    <div class="week-head">
+      <div class="week-nav">
+        <button id="prev-week" type="button" aria-label="Previous week">Previous</button>
+        <button id="next-week" type="button" aria-label="Next week">Next</button>
+      </div>
+      <h2 id="week-title">Week of 14–20 Jan 2019</h2>
+      <div class="week-actions">
+        <button id="hardest-week" type="button">Hardest week</button>
+        <button id="normal-week" type="button">A normal week</button>
+        <button id="play" type="button">Play</button>
+      </div>
+    </div>
+    <div class="week-legend" aria-label="Week chart legend">
+      <span><i class="swatch swatch-area"></i> Total garage power</span>
+      <span><i class="swatch swatch-cable"></i> Cable size</span>
+      <span><i class="swatch swatch-plug"></i> Everyone at once</span>
+      <span><i class="swatch swatch-bar"></i> Parked; blue rises as it charges</span>
+      <span><i class="swatch swatch-short">!</i> Left short</span>
+    </div>
+    <div class="week-card">
+      <div class="week-scroll" id="week-scroll">
+        <div class="week-inner">
+          <svg id="power-chart" class="power-chart" viewBox="0 0 820 190" role="img" aria-label="Garage power over the selected week"></svg>
+          <div id="cars-chart" class="cars-chart" role="group" aria-label="Cars parked during the selected week"></div>
+        </div>
+      </div>
+    </div>
+    <p id="short-list" class="short-list"></p>
+    <p id="session-info" class="session-info" aria-live="polite">Tap or focus a bar to see arrival, departure, energy wanted and received.</p>
+  </section>
+
+  <section class="panel challenge" aria-labelledby="challenge-heading">
+    <h2 id="challenge-heading" class="challenge-line">Find the smallest cable that serves every session.</h2>
+    <p id="best-line" class="best-line">Your best: none yet.</p>
+    <p id="challenge-result" class="challenge-result" aria-live="polite"></p>
+  </section>
+
+  <section class="panel what-if" aria-labelledby="what-if-title">
+    <h2 id="what-if-title">What if</h2>
+    <label class="check"><input type="checkbox" id="every-11"> Every car charges at 11 kW</label>
+    <label class="check"><input type="checkbox" id="extra-energy"> Every session needs 1.5 times the energy</label>
+    <p class="hint">Extra energy is capped at what the car can take during its stay.</p>
+    <p id="whatif-warning" class="warning" role="status" hidden>What-if settings are on. The 14-month figures in the text no longer apply.</p>
+  </section>
+
+  <section class="why" aria-labelledby="why-title">
+    <h2 id="why-title">Why does knowing the leaving time matter?</h2>
+    <p>Most cars stay parked overnight and could wait hours for their share of the cable. About one session in ten has no time to spare: its stay is barely longer than the time it needs at its own charger power. Sharing equally gives a patient car and a hurried car the same power. Knowing when each car leaves tells the garage which cars can wait and which must charge first. Even so, sharing 24 kW equally still delivers 99.8&nbsp;% of the energy.</p>
+  </section>
+</main>
+
+<footer>
+  <p>A replay of past sessions, not a design tool. Building load, phases, losses and slower charging near a full battery are not included. Car power is estimated by the dataset's authors.</p>
+  <p>Data: Sørensen et al. (2024), <em>Data in Brief</em> 57, 110883, CC BY 4.0. Files: <a href="https://doi.org/10.5281/zenodo.13896176">doi:10.5281/zenodo.13896176</a>. Changes made: sessions without a departure time or predicted power removed; user names replaced by car numbers; columns renamed; car power raised where needed to fit the stay.</p>
+  <p class="links">
+    <a href="https://github.com/Kursat6155/ev-garage-limit">Source code and Python model</a>
+    <a href="https://github.com/Kursat6155/ev-garage-limit/blob/main/docs/METHOD.md">Method (METHOD.md)</a>
+    <a href="https://eigenarium.com/en/">More simulations: Eigenarium</a>
+  </p>
+</footer>
+</body>
+</html>
