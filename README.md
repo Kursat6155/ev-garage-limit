@@ -6,7 +6,7 @@ Event-driven replay and exact limits for electric-car charging in residential ga
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 
-Try it in the browser, with the cars alone or behind a building of 40 homes: https://kursat6155.github.io/ev-garage-limit/
+**[▶ Run the live simulation](https://kursat6155.github.io/ev-garage-limit/)** with the cars alone or behind a building of 40 homes.
 
 ![Short sessions against connection size in the ASK garage](docs/img/hero.png)
 
