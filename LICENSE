@@ -19,19 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-Data licence
-------------
-
-The charging session data in data/sessions.csv.gz and in the bundled copy
-src/evgarage/data/sessions.csv.gz is derived from:
-
-Sørensen, Å. L., Sartori, I., Lindberg, K. B., Andresen, I. "Electric vehicle
-charging dataset with 35,000 charging sessions from 12 residential locations
-in Norway", Data in Brief 57 (2024) 110883,
-https://doi.org/10.1016/j.dib.2024.110883.
-
-The derived data file is distributed under the Creative Commons Attribution
-4.0 International licence (CC BY 4.0),
-https://creativecommons.org/licenses/by/4.0/. See data/README.md for the
-changes made to the source files.

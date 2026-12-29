@@ -1,4 +1,4 @@
-# How much grid does a garage full of electric cars need?
+# EV Garage Limit: Grid Capacity for Shared Electric-Car Charging
 
 Event-driven replay and exact limits for electric-car charging in residential garages, using 34,499 real sessions from 12 Norwegian sites.
 
@@ -121,6 +121,12 @@ docs/            METHOD.md, img/
 tests/           pytest suite
 ```
 
+## Related simulations
+
+- [Queueing](https://eigenarium.com/en/sim/queueing/): arrivals that share a limited service, the general form of cars sharing one cable.
+
+[Eigenarium](https://eigenarium.com/en/) is my free, open collection of interactive science simulations.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Run `ruff check .` and `pytest -q` before opening a pull request.
@@ -141,6 +147,6 @@ Metadata is also in [CITATION.cff](CITATION.cff).
 
 ## Author
 
-Kürşat Deniz: [GitHub](https://github.com/Kursat6155) and [kursatdeniz.me](https://kursatdeniz.me). Code is MIT licensed; the derived data file is CC BY 4.0, see [data/README.md](data/README.md).
+Kürşat Deniz: [GitHub](https://github.com/Kursat6155) and [kursatdeniz.me](https://kursatdeniz.me). Code is MIT licensed; the derived data files are CC BY 4.0, see [LICENSE-DATA.md](LICENSE-DATA.md) and [data/README.md](data/README.md).
 
-Built with AI assistance (Claude and DeepSeek). More interactive science: [Eigenarium](https://eigenarium.com/en/).
+Built with AI assistance (Claude and DeepSeek).
