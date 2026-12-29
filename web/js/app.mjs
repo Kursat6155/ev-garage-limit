@@ -7,6 +7,7 @@ import {
   buildWeek,
   findWeeks,
   minimumWholeCableKw,
+  parseBuilding,
   parseGarage,
   replay,
   summarizeReplay,
@@ -28,11 +29,17 @@ const RULE_EXPLANATIONS = {
   leaving:
     'The earliest departure gets as much power as it can take, then the next car, and so on.',
 };
-const BEST_KEY = 'ev-garage-limit-best';
+const BEST_KEYS = {
+  cars: 'ev-garage-limit-best',
+  building: 'ev-garage-limit-best-building',
+};
+const MODES = {
+  cars: { min: 8, max: 70, start: 24, label: 'Cable size:' },
+  building: { min: 40, max: 120, start: 58, label: 'Building connection:' },
+};
 const PLAY_MS = 20000;
-const CHART = { width: 820, height: 190, left: 48, right: 12, top: 14, bottom: 24 };
-const PLOT_WIDTH = CHART.width - CHART.left - CHART.right;
-const PLOT_HEIGHT = CHART.height - CHART.top - CHART.bottom;
+const CHART_WIDTH = 820;
+const CHART = { left: 48, right: 12, top: 14, bottom: 24 };
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = [
@@ -51,13 +58,23 @@ const MONTHS = [
 ];
 const LEAVING_FLOOR_MESSAGE =
   'No smaller whole number works with this rule. Even with perfect knowledge of the future, 19.2 kW is the floor.';
+const BUILDING_LEAVING_FLOOR_MESSAGE =
+  'No smaller whole number works with this rule. Even perfect knowledge of the future would need at least 57.2 kW.';
 
 const els = {
   loadError: document.getElementById('load-error'),
   cable: document.getElementById('cable'),
+  cableLabel: document.getElementById('cable-label'),
   cableValue: document.getElementById('cable-value'),
+  buildingPeak: document.getElementById('building-peak'),
   ruleButtons: Array.from(document.querySelectorAll('.rule-btn')),
+  modeButtons: Array.from(document.querySelectorAll('.mode-btn')),
   ruleExplain: document.getElementById('rule-explain'),
+  legendHomes: document.getElementById('legend-homes'),
+  legendPower: document.getElementById('legend-power'),
+  legendCable: document.getElementById('legend-cable'),
+  legendPlug: document.getElementById('legend-plug'),
+  challengeHeading: document.getElementById('challenge-heading'),
   working: document.getElementById('working'),
   statShort: document.getElementById('stat-short'),
   statWorst: document.getElementById('stat-worst'),
@@ -82,15 +99,20 @@ const els = {
 
 const state = {
   garage: null,
-  weeks: null,
-  size: 24,
+  building: null,
+  buildingPromise: null,
+  loadingBuilding: false,
+  mode: 'cars',
+  modeSeq: 0,
+  sizes: { cars: MODES.cars.start, building: MODES.building.start },
+  size: MODES.cars.start,
   rule: 'share',
   whatIf: { every11: false, energyFactor: 1 },
   weekIndex: 0,
   summary: null,
   week: null,
-  leavingMin: null,
-  best: loadBest(),
+  leavingMin: { cars: null, building: null },
+  best: { cars: loadBest('cars'), building: loadBest('building') },
   playerSet: false,
   reqSeq: 0,
   busy: false,
@@ -109,17 +131,18 @@ const state = {
   sessionByIndex: new Map(),
 };
 
-function loadBest() {
+function loadBest(mode) {
   try {
-    const raw = window.localStorage.getItem(BEST_KEY);
+    const raw = window.localStorage.getItem(BEST_KEYS[mode]);
     if (raw === null) return null;
     const value = JSON.parse(raw);
     const size = Number(value.size);
     const rule = String(value.rule);
+    const range = MODES[mode];
     if (
       Number.isInteger(size) &&
-      size >= 8 &&
-      size <= 70 &&
+      size >= range.min &&
+      size <= range.max &&
       ['share', 'first', 'leaving'].includes(rule)
     ) {
       return { size, rule };
@@ -130,12 +153,125 @@ function loadBest() {
   return null;
 }
 
-function saveBest() {
+function saveBest(mode) {
   try {
-    window.localStorage.setItem(BEST_KEY, JSON.stringify(state.best));
+    window.localStorage.setItem(
+      BEST_KEYS[mode],
+      JSON.stringify(state.best[mode]),
+    );
   } catch (error) {
     // Ignore unavailable or blocked local storage.
   }
+}
+
+function loadBuildingData() {
+  if (!state.buildingPromise) {
+    state.buildingPromise = (async () => {
+      const response = await fetch(new URL('../building.json', import.meta.url));
+      if (!response.ok) {
+        throw new Error(`building.json: HTTP ${response.status}`);
+      }
+      const data = await response.json();
+      const building = parseBuilding(data);
+      if (state.worker) {
+        state.worker.postMessage({ type: 'building', data });
+      }
+      return building;
+    })();
+  }
+  return state.buildingPromise;
+}
+
+function updateModeUi() {
+  const building = state.mode === 'building';
+  const range = MODES[state.mode];
+  els.cable.min = String(range.min);
+  els.cable.max = String(range.max);
+  els.cable.value = String(state.size);
+  els.cableLabel.textContent = range.label;
+  els.cableValue.textContent = `${state.size} kW`;
+  for (const button of els.modeButtons) {
+    button.setAttribute(
+      'aria-pressed',
+      button.dataset.mode === state.mode ? 'true' : 'false',
+    );
+  }
+  if (building) {
+    els.buildingPeak.hidden = false;
+    els.buildingPeak.textContent = `This building alone peaks at ${state.building.peakKw.toFixed(
+      1,
+    )} kW.`;
+    els.legendHomes.hidden = false;
+    els.legendPower.textContent = 'Cars, on top of the homes';
+    els.legendCable.textContent = 'Building connection';
+    els.legendPlug.textContent = 'Homes plus everyone at once';
+    els.challengeHeading.textContent =
+      'Find the smallest building connection that serves every session.';
+  } else {
+    els.buildingPeak.hidden = true;
+    els.buildingPeak.textContent = '';
+    els.legendHomes.hidden = true;
+    els.legendPower.textContent = 'Total garage power';
+    els.legendCable.textContent = 'Cable size';
+    els.legendPlug.textContent = 'Everyone at once';
+    els.challengeHeading.textContent =
+      'Find the smallest cable that serves every session.';
+  }
+  updateRuleButtons();
+}
+
+function switchMode(mode) {
+  if (!MODES[mode] || mode === state.mode) return;
+  state.sizes[state.mode] = state.size;
+  state.mode = mode;
+  state.size = state.sizes[mode];
+  state.playerSet = false;
+  updateModeUi();
+  requestReplay();
+}
+
+async function selectMode(mode) {
+  if (!MODES[mode] || mode === state.mode) {
+    if (mode === 'cars' && state.loadingBuilding) {
+      state.modeSeq += 1;
+      state.loadingBuilding = false;
+      hideWorkingIfIdle();
+    }
+    return;
+  }
+  if (mode === 'cars') {
+    state.modeSeq += 1;
+    state.loadingBuilding = false;
+    hideWorkingIfIdle();
+    switchMode('cars');
+    return;
+  }
+  const token = ++state.modeSeq;
+  if (!state.building) {
+    state.loadingBuilding = true;
+    showWorking();
+    els.loadError.hidden = true;
+    els.loadError.textContent = '';
+    let building;
+    try {
+      building = await loadBuildingData();
+    } catch (error) {
+      state.buildingPromise = null;
+      if (token === state.modeSeq) {
+        state.loadingBuilding = false;
+        hideWorkingIfIdle();
+        showFatal(
+          `Could not load the building data (${error.message}). Try again.`,
+        );
+      }
+      return;
+    }
+    state.building = building;
+    if (token !== state.modeSeq) return;
+    state.loadingBuilding = false;
+  }
+  if (token !== state.modeSeq) return;
+  switchMode('building');
 }
 
 function formatInt(value) {
@@ -194,7 +330,12 @@ function showWorking() {
 }
 
 function hideWorkingIfIdle() {
-  if (!state.busy && !state.pendingReplay && !state.pendingWeek) {
+  if (
+    !state.busy &&
+    !state.pendingReplay &&
+    !state.pendingWeek &&
+    !state.loadingBuilding
+  ) {
     els.working.hidden = true;
   }
 }
@@ -207,27 +348,44 @@ function postRequest(request) {
   window.setTimeout(() => {
     try {
       if (request.type === 'replay') {
-        const result = replay(
-          state.garage,
-          request.size,
-          request.rule,
-          request.options,
-        );
-        state.localResult = result;
-        if (request.needLeavingMin && state.leavingMin === null) {
-          state.leavingMin = minimumWholeCableKw(state.garage, 'leaving', {});
+        const mode = request.mode || 'cars';
+        const background = mode === 'building' ? state.building : null;
+        if (mode === 'building' && !background) {
+          throw new Error('building data is not loaded yet');
         }
-        const week = buildWeek(state.garage, result, request.weekIndex);
+        const result = replay(state.garage, request.size, request.rule, {
+          ...request.options,
+          background,
+        });
+        state.localResult = result;
+        if (request.needLeavingMin && state.leavingMin[mode] === null) {
+          state.leavingMin[mode] = minimumWholeCableKw(
+            state.garage,
+            'leaving',
+            background ? { background } : {},
+          );
+        }
+        const week = buildWeek(
+          state.garage,
+          result,
+          request.weekIndex,
+          background,
+        );
         handleMessage({
           type: 'replay',
           id: request.id,
+          mode,
           summary: summarizeReplay(result),
           week,
-          leavingMin: state.leavingMin,
+          leavingMin: state.leavingMin[mode],
         });
       } else if (request.type === 'week') {
         if (!state.localResult) throw new Error('no replay is ready yet');
-        const week = buildWeek(state.garage, state.localResult, request.weekIndex);
+        const week = buildWeek(
+          state.garage,
+          state.localResult,
+          request.weekIndex,
+        );
         handleMessage({ type: 'week', id: request.id, week });
       }
     } catch (error) {
@@ -250,6 +408,7 @@ function requestReplay() {
   const request = {
     type: 'replay',
     id: ++state.reqSeq,
+    mode: state.mode,
     size: state.size,
     rule: state.rule,
     options: currentOptions(),
@@ -299,7 +458,8 @@ function handleMessage(message) {
   if (message.type === 'replay') {
     if (message.id === state.latestReplayId) {
       if (message.leavingMin !== null && message.leavingMin !== undefined) {
-        state.leavingMin = message.leavingMin;
+        const mode = message.mode || state.mode;
+        state.leavingMin[mode] = message.leavingMin;
       }
       applyReplay(message);
     }
@@ -330,9 +490,10 @@ function applyReplay(message) {
   state.week = message.week;
   if (state.playerSet) {
     if (!isWhatIf() && state.rule !== 'plug' && message.summary.shortCount === 0) {
-      if (!state.best || state.size < state.best.size) {
-        state.best = { size: state.size, rule: state.rule };
-        saveBest();
+      const best = state.best[state.mode];
+      if (!best || state.size < best.size) {
+        state.best[state.mode] = { size: state.size, rule: state.rule };
+        saveBest(state.mode);
       }
     }
     state.playerSet = false;
@@ -359,10 +520,25 @@ function updateResult() {
   els.statDelivered.textContent = summary.deliveredPct.toFixed(2);
   if (state.rule === 'plug') {
     const peak = summary.peakKw;
-    els.verdict.textContent =
-      peak > state.size + 1e-6
-        ? `Peak ${peak.toFixed(1)} kW: too much for a ${state.size} kW cable.`
-        : `Peak ${peak.toFixed(1)} kW: fits a ${state.size} kW cable.`;
+    if (state.mode === 'building') {
+      let text =
+        peak > state.size + 1e-6
+          ? `Peak ${peak.toFixed(1)} kW with the homes: too much for a ${
+              state.size
+            } kW connection.`
+          : `Peak ${peak.toFixed(1)} kW with the homes: fits a ${
+              state.size
+            } kW connection.`;
+      if (state.building && state.building.peakKw > state.size + 1e-6) {
+        text += ` The homes alone need ${state.building.peakKw.toFixed(1)} kW.`;
+      }
+      els.verdict.textContent = text;
+    } else {
+      els.verdict.textContent =
+        peak > state.size + 1e-6
+          ? `Peak ${peak.toFixed(1)} kW: too much for a ${state.size} kW cable.`
+          : `Peak ${peak.toFixed(1)} kW: fits a ${state.size} kW cable.`;
+    }
   } else if (summary.shortCount === 0) {
     els.verdict.textContent = 'Every car got its energy.';
   } else {
@@ -372,21 +548,36 @@ function updateResult() {
 }
 
 function updateChallenge() {
-  if (state.best) {
-    els.bestLine.textContent = `Your best: ${state.best.size} kW with ${
-      RULE_LABELS[state.best.rule]
+  const best = state.best[state.mode];
+  if (best) {
+    els.bestLine.textContent = `Your best: ${best.size} kW with ${
+      RULE_LABELS[best.rule]
     }.`;
   } else {
     els.bestLine.textContent = 'Your best: none yet.';
   }
+  const leavingMin = state.leavingMin[state.mode];
   const reachedMinimum =
     state.rule === 'leaving' &&
     !isWhatIf() &&
     state.summary !== null &&
     state.summary.shortCount === 0 &&
-    state.leavingMin !== null &&
-    state.size === state.leavingMin;
-  els.challengeResult.textContent = reachedMinimum ? LEAVING_FLOOR_MESSAGE : '';
+    leavingMin !== null &&
+    state.size === leavingMin;
+  if (!reachedMinimum) {
+    els.challengeResult.textContent = '';
+  } else if (state.mode === 'building') {
+    els.challengeResult.textContent = BUILDING_LEAVING_FLOOR_MESSAGE;
+  } else {
+    els.challengeResult.textContent = LEAVING_FLOOR_MESSAGE;
+  }
+}
+
+function ruleExplanation() {
+  if (state.rule === 'plug' && state.mode === 'building') {
+    return 'Everyone charges at full power on arrival; the connection limit is ignored, so this shows the peak.';
+  }
+  return RULE_EXPLANATIONS[state.rule];
 }
 
 function updateRuleButtons() {
@@ -394,18 +585,18 @@ function updateRuleButtons() {
     const active = button.dataset.rule === state.rule;
     button.setAttribute('aria-pressed', active ? 'true' : 'false');
   }
-  els.ruleExplain.textContent = RULE_EXPLANATIONS[state.rule];
+  els.ruleExplain.textContent = ruleExplanation();
 }
 
 function updateWhatIfWarning() {
   els.whatIfWarning.hidden = !isWhatIf();
 }
 
-function niceAxis(maxValue) {
+function niceAxis(maxValue, maxIntervals = 4) {
   const steps = [1, 2, 5, 10, 20, 25, 50, 100];
   let step = steps[steps.length - 1];
   for (const candidate of steps) {
-    if (maxValue / candidate <= 4) {
+    if (maxValue / candidate <= maxIntervals) {
       step = candidate;
       break;
     }
@@ -413,46 +604,106 @@ function niceAxis(maxValue) {
   return { max: Math.ceil(maxValue / step) * step, step };
 }
 
-function renderPowerChart(week) {
-  const maxValue = Math.max(state.size, week.plugPeakKw, week.peakKw, 1);
-  const axis = niceAxis(maxValue);
-  const x = (offset) =>
-    CHART.left +
-    (Math.max(0, Math.min(WEEK_SECONDS, offset)) / WEEK_SECONDS) * PLOT_WIDTH;
-  const y = (kW) =>
-    CHART.top + PLOT_HEIGHT - (Math.max(0, kW) / axis.max) * PLOT_HEIGHT;
-  let svg = '';
-  for (let value = 0; value <= axis.max + 1e-9; value += axis.step) {
-    const yy = y(value);
-    svg += `<line class="chart-grid" x1="${CHART.left}" y1="${yy.toFixed(
-      2,
-    )}" x2="${CHART.left + PLOT_WIDTH}" y2="${yy.toFixed(2)}"></line>`;
-    svg += `<text class="chart-tick" x="${CHART.left - 6}" y="${(
-      yy + 4
-    ).toFixed(2)}" text-anchor="end">${Math.round(value)}</text>`;
-  }
-  svg += `<text class="chart-tick" x="4" y="${CHART.top + 4}">kW</text>`;
-  for (let day = 0; day <= 7; day += 1) {
-    const xx = x(day * 86400);
-    const className = day === 0 || day === 7 ? 'chart-dayline' : 'chart-grid';
-    svg += `<line class="${className}" x1="${xx.toFixed(2)}" y1="${
-      CHART.top
-    }" x2="${xx.toFixed(2)}" y2="${(CHART.top + PLOT_HEIGHT).toFixed(2)}"></line>`;
-    if (day < 7) {
-      const cx = x((day + 0.5) * 86400);
-      svg += `<text class="chart-day" x="${cx.toFixed(
-        2,
-      )}" y="${CHART.height - 6}" text-anchor="middle">${DAY_NAMES[day]}</text>`;
-    }
-  }
+function chartLayout() {
+  const height = state.mode === 'building' ? 250 : 190;
+  return {
+    height,
+    plotWidth: CHART_WIDTH - CHART.left - CHART.right,
+    plotHeight: height - CHART.top - CHART.bottom,
+  };
+}
+
+function stepAreaPath(steps, x, y) {
   let area = `M ${x(0).toFixed(2)} ${y(0).toFixed(2)}`;
-  for (const [start, end, value] of week.steps) {
+  for (const [start, end, value] of steps) {
     area += ` L ${x(start).toFixed(2)} ${y(value).toFixed(2)} L ${x(end).toFixed(
       2,
     )} ${y(value).toFixed(2)}`;
   }
   area += ` L ${x(WEEK_SECONDS).toFixed(2)} ${y(0).toFixed(2)} Z`;
-  svg += `<path class="power-area" d="${area}"></path>`;
+  return area;
+}
+
+function stackAreaPath(steps, x, y) {
+  let path = '';
+  steps.forEach(([start, end, homes, cars], index) => {
+    const top = y(homes + cars);
+    if (index === 0) {
+      path += `M ${x(start).toFixed(2)} ${top.toFixed(2)}`;
+    } else {
+      path += ` L ${x(start).toFixed(2)} ${top.toFixed(2)}`;
+    }
+    path += ` L ${x(end).toFixed(2)} ${top.toFixed(2)}`;
+  });
+  for (let index = steps.length - 1; index >= 0; index -= 1) {
+    const [start, end, homes] = steps[index];
+    const bottom = y(homes);
+    path += ` L ${x(end).toFixed(2)} ${bottom.toFixed(2)} L ${x(start).toFixed(
+      2,
+    )} ${bottom.toFixed(2)}`;
+  }
+  return `${path} Z`;
+}
+
+function renderPowerChart(week) {
+  const building = state.mode === 'building';
+  const { height, plotWidth, plotHeight } = chartLayout();
+  const maxValue = building
+    ? Math.max(
+        state.size,
+        week.plugPeakKw,
+        week.totalPeakKw || 0,
+        week.homePeakKw || 0,
+        week.peakKw,
+        1,
+      )
+    : Math.max(state.size, week.plugPeakKw, week.peakKw, 1);
+  const axis = niceAxis(maxValue, building ? 5 : 4);
+  const x = (offset) =>
+    CHART.left +
+    (Math.max(0, Math.min(WEEK_SECONDS, offset)) / WEEK_SECONDS) * plotWidth;
+  const y = (kW) =>
+    CHART.top + plotHeight - (Math.max(0, kW) / axis.max) * plotHeight;
+  let svg = '';
+  for (let value = 0; value <= axis.max + 1e-9; value += axis.step) {
+    const yy = y(value);
+    svg += `<line class="chart-grid" x1="${CHART.left}" y1="${yy.toFixed(
+      2,
+    )}" x2="${CHART.left + plotWidth}" y2="${yy.toFixed(2)}"></line>`;
+    svg += `<text class="chart-tick" x="${CHART.left - 6}" y="${(
+      yy + 4
+    ).toFixed(2)}" text-anchor="end">${Math.round(value)}</text>`;
+  }
+  svg += `<text class="chart-tick" x="4" y="${CHART.top - 4}">kW</text>`;
+  for (let day = 0; day <= 7; day += 1) {
+    const xx = x(day * 86400);
+    const className = day === 0 || day === 7 ? 'chart-dayline' : 'chart-grid';
+    svg += `<line class="${className}" x1="${xx.toFixed(2)}" y1="${
+      CHART.top
+    }" x2="${xx.toFixed(2)}" y2="${(CHART.top + plotHeight).toFixed(
+      2,
+    )}"></line>`;
+    if (day < 7) {
+      const cx = x((day + 0.5) * 86400);
+      svg += `<text class="chart-day" x="${cx.toFixed(
+        2,
+      )}" y="${height - 6}" text-anchor="middle">${DAY_NAMES[day]}</text>`;
+    }
+  }
+  if (building) {
+    svg += `<path class="home-area" d="${stepAreaPath(
+      week.homeSteps || [],
+      x,
+      y,
+    )}"></path>`;
+    svg += `<path class="power-area" d="${stackAreaPath(
+      week.stackSteps || [],
+      x,
+      y,
+    )}"></path>`;
+  } else {
+    svg += `<path class="power-area" d="${stepAreaPath(week.steps, x, y)}"></path>`;
+  }
   let plug = '';
   week.plugSteps.forEach(([start, end, value], index) => {
     if (index === 0) {
@@ -466,19 +717,36 @@ function renderPowerChart(week) {
   const cableY = y(state.size);
   svg += `<line class="cable-line" x1="${CHART.left}" y1="${cableY.toFixed(
     2,
-  )}" x2="${CHART.left + PLOT_WIDTH}" y2="${cableY.toFixed(2)}"></line>`;
+  )}" x2="${CHART.left + plotWidth}" y2="${cableY.toFixed(2)}"></line>`;
   svg += `<line class="cursor-line" x1="${CHART.left}" y1="${
     CHART.top
-  }" x2="${CHART.left}" y2="${CHART.top + PLOT_HEIGHT}" style="display:none"></line>`;
+  }" x2="${CHART.left}" y2="${(CHART.top + plotHeight).toFixed(
+    2,
+  )}" style="display:none"></line>`;
+  els.powerChart.setAttribute('viewBox', `0 0 ${CHART_WIDTH} ${height}`);
+  els.powerChart.setAttribute('height', String(height));
   els.powerChart.innerHTML = svg;
-  els.powerChart.setAttribute(
-    'aria-label',
-    `Garage power over the week. Total power peaks at ${week.peakKw.toFixed(
-      1,
-    )} kW with a ${state.size} kW cable; everyone at once peaks at ${week.plugPeakKw.toFixed(
-      1,
-    )} kW.`,
-  );
+  if (building) {
+    els.powerChart.setAttribute(
+      'aria-label',
+      `Homes and cars over the week. Homes peak at ${week.homePeakKw.toFixed(
+        1,
+      )} kW; homes plus cars peak at ${week.totalPeakKw.toFixed(
+        1,
+      )} kW with a ${state.size} kW connection; homes plus everyone at once peak at ${week.plugPeakKw.toFixed(
+        1,
+      )} kW.`,
+    );
+  } else {
+    els.powerChart.setAttribute(
+      'aria-label',
+      `Garage power over the week. Total power peaks at ${week.peakKw.toFixed(
+        1,
+      )} kW with a ${state.size} kW cable; everyone at once peaks at ${week.plugPeakKw.toFixed(
+        1,
+      )} kW.`,
+    );
+  }
 }
 
 function sessionAriaLabel(session, car) {
@@ -591,10 +859,11 @@ function updateCursorVisual() {
     return;
   }
   line.style.display = '';
+  const { plotWidth } = chartLayout();
   const x =
     CHART.left +
     (Math.max(0, Math.min(WEEK_SECONDS, state.cursor)) / WEEK_SECONDS) *
-      PLOT_WIDTH;
+      plotWidth;
   line.setAttribute('x1', x.toFixed(2));
   line.setAttribute('x2', x.toFixed(2));
 }
@@ -723,10 +992,16 @@ function handleWhatIfChange() {
 function bindControls() {
   els.cable.addEventListener('input', () => {
     state.size = Number(els.cable.value);
+    state.sizes[state.mode] = state.size;
     els.cableValue.textContent = `${state.size} kW`;
     state.playerSet = true;
     requestReplay();
   });
+  for (const button of els.modeButtons) {
+    button.addEventListener('click', () => {
+      selectMode(button.dataset.mode);
+    });
+  }
   for (const button of els.ruleButtons) {
     button.addEventListener('click', () => {
       const rule = button.dataset.rule;
@@ -789,17 +1064,14 @@ async function init() {
     state.garage = parseGarage(data);
     state.weeks = findWeeks(state.garage);
     state.weekIndex = state.weeks.hardestWeek;
-    state.best = loadBest();
     state.worker = createWorker();
     if (state.worker) {
       state.worker.postMessage({ type: 'init', data });
     }
     bindControls();
-    updateRuleButtons();
+    updateModeUi();
     updateWhatIfWarning();
     updateChallenge();
-    els.cable.value = String(state.size);
-    els.cableValue.textContent = `${state.size} kW`;
     requestReplay();
   } catch (error) {
     showFatal(

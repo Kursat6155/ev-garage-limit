@@ -5,6 +5,7 @@ export const RULES = ['plug', 'share', 'first', 'leaving'];
 export const SHORT_THRESHOLD_KWH = 0.1;
 export const WEEK_SECONDS = 7 * 24 * 3600;
 export const FIRST_EPOCH = Date.UTC(2018, 10, 12);
+export const HALF_HOUR_SECONDS = 1800;
 
 const TIME_EPS = 3.6e-9;
 const REMAIN_EPS = 1e-9;
@@ -84,6 +85,100 @@ export function parseGarage(data) {
     powerKw,
     sortedArrivals: order,
   };
+}
+
+/** Unpack the compact half-hourly building demand used by the page. */
+export function parseBuilding(data) {
+  if (!data || !Array.isArray(data.demand)) {
+    throw new Error('building data is missing demand');
+  }
+  if (data.demand.length === 0) {
+    throw new Error('building demand is empty');
+  }
+  const meta = data.meta || {};
+  const rawFirst =
+    data.first_half_hour ??
+    meta.first_half_hour ??
+    data.firstHalfHourSec ??
+    meta.firstHalfHourSec ??
+    0;
+  const startSec = Number(rawFirst);
+  if (!Number.isFinite(startSec)) {
+    throw new Error('building first half hour must be finite');
+  }
+  const demandKw = new Float64Array(data.demand.length);
+  let peakKw = 0;
+  for (let i = 0; i < data.demand.length; i += 1) {
+    const hundredths = Number(data.demand[i]);
+    if (!Number.isFinite(hundredths) || hundredths < 0) {
+      throw new Error(`building demand ${i}: invalid value`);
+    }
+    const value = hundredths / 100;
+    demandKw[i] = value;
+    if (value > peakKw) peakKw = value;
+  }
+  const endSec = startSec + demandKw.length * HALF_HOUR_SECONDS;
+  return {
+    meta,
+    count: demandKw.length,
+    firstHalfHourSec: startSec,
+    startSec,
+    endSec,
+    demandKw,
+    peakKw,
+    credit: String(data.credit ?? meta.credit ?? ''),
+    license: String(data.license ?? meta.license ?? ''),
+    demandAt(timeSec) {
+      if (!Number.isFinite(timeSec)) {
+        throw new Error('time must be finite');
+      }
+      const index = Math.floor((timeSec - startSec) / HALF_HOUR_SECONDS + 1e-9);
+      if (index < 0 || index >= demandKw.length) {
+        throw new Error(`time ${timeSec} s is outside the building demand range`);
+      }
+      return demandKw[index];
+    },
+  };
+}
+
+function checkSessionsInBackground(garage, background) {
+  if (
+    !background ||
+    !(background.demandKw instanceof Float64Array) ||
+    !Number.isFinite(background.startSec) ||
+    !Number.isFinite(background.endSec)
+  ) {
+    throw new Error('background must come from parseBuilding');
+  }
+  const tolerance = 1e-9 * 3600;
+  for (let i = 0; i < garage.count; i += 1) {
+    if (
+      garage.arriveSec[i] < background.startSec - tolerance ||
+      garage.leaveSec[i] > background.endSec + tolerance
+    ) {
+      throw new Error(`session ${i} lies outside the background range`);
+    }
+  }
+}
+
+function demandEvents(background) {
+  const events = [];
+  const values = background.demandKw;
+  let previous = 0;
+  for (let i = 0; i < values.length; i += 1) {
+    const value = values[i];
+    const at = background.startSec + i * HALF_HOUR_SECONDS;
+    if (i === 0) {
+      events.push([at, value]);
+    } else if (value !== previous) {
+      events.push([at, value - previous]);
+    }
+    previous = value;
+  }
+  if (previous !== 0) {
+    events.push([background.endSec, -previous]);
+  }
+  return events;
 }
 
 function effectiveSessions(garage, options) {
@@ -173,7 +268,7 @@ function allocatePriority(order, capacity, power, draws) {
   }
 }
 
-function plugReplay(garage, energyKwh, powerKw, detail) {
+function plugReplay(garage, energyKwh, powerKw, detail, background = null) {
   const count = garage.count;
   const events = [];
   const details = detail ? Array.from({ length: count }, () => []) : null;
@@ -193,6 +288,9 @@ function plugReplay(garage, energyKwh, powerKw, detail) {
     events.push([start, power]);
     events.push([end, -power]);
     if (detail) details[i].push([start, end, power]);
+  }
+  if (background) {
+    events.push(...demandEvents(background));
   }
   events.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const trace = [];
@@ -229,6 +327,7 @@ function plugReplay(garage, energyKwh, powerKw, detail) {
     powerKw,
     trace,
     segments: details,
+    background,
   };
 }
 
@@ -243,9 +342,13 @@ function plugReplay(garage, energyKwh, powerKw, detail) {
 export function replay(garage, connectionKw, rule = 'share', options = {}) {
   validateRule(rule);
   const detail = options.detail !== false;
+  const background = options.background || null;
+  if (background) {
+    checkSessionsInBackground(garage, background);
+  }
   const { energyKwh, powerKw } = effectiveSessions(garage, options);
   if (rule === 'plug') {
-    return plugReplay(garage, energyKwh, powerKw, detail);
+    return plugReplay(garage, energyKwh, powerKw, detail, background);
   }
   if (!Number.isFinite(connectionKw) || connectionKw <= 0) {
     throw new Error('connectionKw must be a finite positive number');
@@ -270,6 +373,7 @@ export function replay(garage, connectionKw, rule = 'share', options = {}) {
       powerKw,
       trace: [],
       segments: detail ? [] : null,
+      background,
     };
   }
 
@@ -302,22 +406,30 @@ export function replay(garage, connectionKw, rule = 'share', options = {}) {
     const activeList = Array.from(active);
     for (let k = 0; k < activeList.length; k += 1) draws[activeList[k]] = 0;
     if (activeList.length > 0) {
+      let capacity = connectionKw;
+      if (background) {
+        const slot = Math.floor(
+          (time - background.startSec) / HALF_HOUR_SECONDS + 1e-9,
+        );
+        capacity = connectionKw - background.demandKw[slot];
+        if (capacity < 0) capacity = 0;
+      }
       if (rule === 'share') {
-        waterfill(activeList, connectionKw, powerKw, draws);
+        waterfill(activeList, capacity, powerKw, draws);
       } else if (rule === 'first') {
         const order = activeList.slice();
         order.sort(
           (a, b) =>
             arrive[a] - arrive[b] || leave[a] - leave[b] || a - b,
         );
-        allocatePriority(order, connectionKw, powerKw, draws);
+        allocatePriority(order, capacity, powerKw, draws);
       } else {
         const order = activeList.slice();
         order.sort(
           (a, b) =>
             leave[a] - leave[b] || arrive[a] - arrive[b] || a - b,
         );
-        allocatePriority(order, connectionKw, powerKw, draws);
+        allocatePriority(order, capacity, powerKw, draws);
       }
     }
     let totalNow = 0;
@@ -336,6 +448,13 @@ export function replay(garage, connectionKw, rule = 'share', options = {}) {
         const fillTime = time + (remain[index] / draw) * 3600;
         if (fillTime < nextTime) nextTime = fillTime;
       }
+    }
+    if (background && activeList.length > 0) {
+      const step = (time - background.startSec) / HALF_HOUR_SECONDS;
+      const border =
+        background.startSec +
+        (Math.floor(step + 1e-9) + 1) * HALF_HOUR_SECONDS;
+      if (border < nextTime) nextTime = border;
     }
     if (!Number.isFinite(nextTime)) break;
     if (nextTime <= time) {
@@ -409,6 +528,7 @@ export function replay(garage, connectionKw, rule = 'share', options = {}) {
     powerKw,
     trace,
     segments,
+    background,
   };
 }
 
@@ -491,6 +611,112 @@ function plugWeekSteps(garage, energyKwh, powerKw, weekStart, weekEnd) {
   return fillSteps(raw, WEEK_SECONDS);
 }
 
+function backgroundWeekSteps(background, weekStart, weekEnd) {
+  const raw = [];
+  const values = background.demandKw;
+  const firstIndex = Math.max(
+    0,
+    Math.floor((weekStart - background.startSec) / HALF_HOUR_SECONDS) - 1,
+  );
+  for (let i = firstIndex; i < values.length; i += 1) {
+    const start = background.startSec + i * HALF_HOUR_SECONDS;
+    const end = start + HALF_HOUR_SECONDS;
+    if (end <= weekStart) continue;
+    if (start >= weekEnd) break;
+    const value = values[i];
+    if (value <= 0) continue;
+    const a = Math.max(start, weekStart) - weekStart;
+    const b = Math.min(end, weekEnd) - weekStart;
+    if (b > a) raw.push([a, b, value]);
+  }
+  return fillSteps(raw, WEEK_SECONDS);
+}
+
+function appendScalarStep(out, start, end, value) {
+  if (end <= start + 1e-9) return;
+  const last = out[out.length - 1];
+  if (
+    last &&
+    Math.abs(last[2] - value) <= 1e-10 &&
+    Math.abs(last[1] - start) <= 1e-4
+  ) {
+    last[1] = end;
+    return;
+  }
+  out.push([start, end, value]);
+}
+
+function appendStackStep(out, start, end, homes, cars) {
+  if (end <= start + 1e-9) return;
+  const last = out[out.length - 1];
+  if (
+    last &&
+    Math.abs(last[2] - homes) <= 1e-10 &&
+    Math.abs(last[3] - cars) <= 1e-10 &&
+    Math.abs(last[1] - start) <= 1e-4
+  ) {
+    last[1] = end;
+    return;
+  }
+  out.push([start, end, homes, cars]);
+}
+
+function combineWeekSteps(a, b, append) {
+  const points = [];
+  for (const step of a) points.push(step[0], step[1]);
+  for (const step of b) points.push(step[0], step[1]);
+  points.sort((x, y) => x - y);
+  const unique = [];
+  for (const point of points) {
+    const value = Math.max(0, Math.min(WEEK_SECONDS, point));
+    if (
+      unique.length === 0 ||
+      value - unique[unique.length - 1] > 1e-6
+    ) {
+      unique.push(value);
+    }
+  }
+  if (unique.length === 0 || unique[0] > 1e-6) unique.unshift(0);
+  if (unique[unique.length - 1] < WEEK_SECONDS - 1e-6) {
+    unique.push(WEEK_SECONDS);
+  } else {
+    unique[unique.length - 1] = WEEK_SECONDS;
+  }
+  const out = [];
+  let ia = 0;
+  let ib = 0;
+  for (let k = 0; k < unique.length - 1; k += 1) {
+    const start = unique[k];
+    const end = unique[k + 1];
+    if (end <= start + 1e-9) continue;
+    const middle = 0.5 * (start + end);
+    while (ia < a.length - 1 && a[ia][1] <= middle) ia += 1;
+    while (ib < b.length - 1 && b[ib][1] <= middle) ib += 1;
+    const av =
+      a[ia] && start >= a[ia][0] - 1e-6 && start < a[ia][1] + 1e-6
+        ? a[ia][2]
+        : 0;
+    const bv =
+      b[ib] && start >= b[ib][0] - 1e-6 && start < b[ib][1] + 1e-6
+        ? b[ib][2]
+        : 0;
+    append(out, start, end, av, bv);
+  }
+  return out;
+}
+
+function addStepSeries(a, b) {
+  return combineWeekSteps(a, b, (out, start, end, av, bv) =>
+    appendScalarStep(out, start, end, av + bv),
+  );
+}
+
+function stackStepSeries(homes, cars) {
+  return combineWeekSteps(homes, cars, (out, start, end, h, c) =>
+    appendStackStep(out, start, end, h, c),
+  );
+}
+
 /** Return the energy received by a week session at an offset in seconds. */
 export function receivedAtOffsetKwh(session, offsetSec) {
   let total = session.receivedBeforeKwh;
@@ -511,10 +737,19 @@ export function receivedAtOffsetKwh(session, offsetSec) {
  * as comparison steps, and every session that overlaps the week with its
  * clipped charge segments. All offsets are seconds from Monday 00:00.
  */
-export function buildWeek(garage, result, weekIndex) {
+export function buildWeek(garage, result, weekIndex, options = {}) {
   if (!result.segments) {
     throw new Error('week view needs a replay with detail enabled');
   }
+  let background = null;
+  if (options && typeof options === 'object') {
+    if (Object.prototype.hasOwnProperty.call(options, 'background')) {
+      background = options.background;
+    } else if (options.demandKw) {
+      background = options;
+    }
+  }
+  if (!background && result.background) background = result.background;
   const weekStart = weekIndex * WEEK_SECONDS;
   const weekEnd = weekStart + WEEK_SECONDS;
   const energyKwh = result.energyKwh;
@@ -587,13 +822,36 @@ export function buildWeek(garage, result, weekIndex) {
     );
   }
   const steps = clippedTraceSteps(result.trace, weekStart, weekEnd);
-  const plugSteps = plugWeekSteps(
+  let plugSteps = plugWeekSteps(
     garage,
     energyKwh,
     powerKw,
     weekStart,
     weekEnd,
   );
+  let homeSteps = null;
+  let stackSteps = null;
+  let totalSteps = null;
+  let homePeakKw = null;
+  let totalPeakKw = null;
+  if (background) {
+    homeSteps = backgroundWeekSteps(background, weekStart, weekEnd);
+    plugSteps = addStepSeries(plugSteps, homeSteps);
+    stackSteps = stackStepSeries(homeSteps, steps);
+    totalSteps = stackSteps.map(([start, end, homes, cars]) => [
+      start,
+      end,
+      homes + cars,
+    ]);
+    homePeakKw = 0;
+    for (const [, , value] of homeSteps) {
+      if (value > homePeakKw) homePeakKw = value;
+    }
+    totalPeakKw = 0;
+    for (const [, , value] of totalSteps) {
+      if (value > totalPeakKw) totalPeakKw = value;
+    }
+  }
   let peakKw = 0;
   for (const [, , value] of steps) if (value > peakKw) peakKw = value;
   let plugPeakKw = 0;
@@ -604,8 +862,13 @@ export function buildWeek(garage, result, weekIndex) {
     endSec: weekEnd,
     steps,
     plugSteps,
+    homeSteps,
+    stackSteps,
+    totalSteps,
     peakKw,
     plugPeakKw,
+    homePeakKw,
+    totalPeakKw,
     sessions,
     cars,
   };
@@ -658,14 +921,22 @@ export function summarizeReplay(result) {
   };
 }
 
-/** Smallest whole-number connection from 8 to 70 kW with no short session. */
+/** Smallest whole-number connection with no short session. */
 export function minimumWholeCableKw(garage, rule = 'leaving', options = {}) {
   if (rule === 'plug') throw new Error('the plug rule ignores the cable size');
   const summaryOptions = { ...options, detail: false };
+  const background = options.background || null;
   const valid = (kW) =>
     replay(garage, kW, rule, summaryOptions).shortCount === 0;
-  let low = 8;
-  let high = 70;
+  const defaultLow = background
+    ? Math.ceil(background.peakKw - 1e-9)
+    : 8;
+  const defaultHigh = background ? 120 : 70;
+  let low = Math.ceil(Number(options.minKw ?? defaultLow));
+  let high = Math.ceil(Number(options.maxKw ?? defaultHigh));
+  if (!Number.isFinite(low) || !Number.isFinite(high) || low < 1 || high < low) {
+    throw new Error('invalid cable size range');
+  }
   if (!valid(high)) {
     throw new Error('no tested cable size serves every session');
   }

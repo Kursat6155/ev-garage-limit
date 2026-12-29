@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0] - 2026-12-29
+
+### Added
+
+- Building study: bundled `buildings.npz` package data, `load_building`, and the calendar mapping from 2018-2020 local time to the 2013 London table.
+- Optional half-hourly background demand for `simulate`, `needed`, `plug_and_charge` and `best_possible`, plus the time-window lower bound `windowed_bound`.
+- Deterministic building study `examples/run_building.py` producing `results/building.json`, two figures in `examples/make_building_figures.py`, tests and documentation.
+- Browser page: "Behind a building of 40 homes" puts the homes and the cars on one connection, with its own challenge.
+
 ## [0.1.0] - 2026-12-29
 
 ### Added

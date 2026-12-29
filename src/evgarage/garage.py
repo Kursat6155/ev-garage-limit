@@ -11,6 +11,7 @@ import math
 from dataclasses import dataclass
 from typing import Sequence
 
+from .building import BuildingLoad, check_sessions_in_background
 from .sessions import Session
 
 RULES = ("share", "first", "leaving")
@@ -86,8 +87,13 @@ def _waterfill(powers: list[float], capacity: float) -> list[float]:
     count = len(powers)
     if count == 0:
         return []
-    total = min(capacity, sum(powers))
-    order = sorted(range(count), key=lambda j: powers[j])
+    if count == 1:
+        return [min(powers[0], capacity)]
+    power_sum = sum(powers)
+    if capacity >= power_sum:
+        return list(powers)
+    total = capacity
+    order = sorted(range(count), key=powers.__getitem__)
     allocation = [0.0] * count
     prefix = 0.0
     for k, j in enumerate(order):
@@ -103,12 +109,42 @@ def _waterfill(powers: list[float], capacity: float) -> list[float]:
     return allocation
 
 
-def plug_and_charge(sessions: Sequence[Session]) -> float:
+def _demand_events(background: BuildingLoad) -> list[tuple[float, float]]:
+    """Return step changes in background demand as ``(time, change)`` pairs."""
+    events: list[tuple[float, float]] = []
+    previous = 0.0
+    for index, value in enumerate(background.demand_kw):
+        if index == 0:
+            events.append((background.start_h, value))
+        elif value != previous:
+            events.append((background.start_h + index * 0.5, value - previous))
+        previous = value
+    if previous != 0.0:
+        events.append((background.end_h, -previous))
+    return events
+
+
+def plug_and_charge(
+    sessions: Sequence[Session],
+    *,
+    background: BuildingLoad | None = None,
+) -> float:
     """Return the highest total power if every car charges at full power.
 
     Every car starts charging at its own maximum power on arrival and stops
-    when it is full or departs.
+    when it is full or departs. With ``background``, the building demand is
+    added to the uncontrolled car power and the highest sum is returned.
+
+    Args:
+        sessions: Charging sessions to replay.
+        background: Optional half-hourly building demand.
+
+    Returns:
+        Peak total power in kW. With a background and no positive sessions,
+        this is the peak building demand.
     """
+    if background is not None:
+        check_sessions_in_background(sessions, background)
     events: list[tuple[float, float]] = []
     for session in sessions:
         if session.energy_kwh <= 0.0:
@@ -116,6 +152,10 @@ def plug_and_charge(sessions: Sequence[Session]) -> float:
         end = min(session.leave, session.arrive + session.energy_kwh / session.power_kw)
         events.append((session.arrive, session.power_kw))
         events.append((end, -session.power_kw))
+    if background is not None:
+        events.extend(_demand_events(background))
+    if not events:
+        return 0.0
     events.sort(key=lambda item: (item[0], item[1]))
     current = 0.0
     peak = 0.0
@@ -221,6 +261,7 @@ def simulate(
     six_amp: bool = False,
     stated_departures: Sequence[float] | None = None,
     record_trace: bool = False,
+    background: BuildingLoad | None = None,
 ) -> ReplayResult:
     """Replay a set of sessions against a garage connection limit.
 
@@ -243,6 +284,9 @@ def simulate(
             under the ``"leaving"`` rule. Cars still depart at their real
             ``leave`` time. Length must equal ``len(sessions)``.
         record_trace: Also store piecewise-constant total power segments.
+        background: Optional half-hourly building demand. Homes are served
+            first; cars share ``max(0, connection_kw - demand)``, which is
+            constant within each half hour. Half-hour borders become events.
 
     Returns:
         A :class:`ReplayResult`.
@@ -253,6 +297,8 @@ def simulate(
     """
     sessions = tuple(sessions)
     _validate(sessions, connection_kw, rule, stated_departures)
+    if background is not None:
+        check_sessions_in_background(sessions, background)
     count = len(sessions)
     if count == 0:
         return ReplayResult((), (), (), 0.0, ())
@@ -277,6 +323,8 @@ def simulate(
     active: set[int] = set()
     next_arrival = 0
     time = arrive[arrivals[0]]
+    bg_start = background.start_h if background is not None else 0.0
+    bg_values = background.demand_kw if background is not None else ()
 
     while next_arrival < count or active:
         while next_arrival < count and arrive[arrivals[next_arrival]] <= time + _TIME_EPS:
@@ -285,30 +333,44 @@ def simulate(
                 active.add(index)
             next_arrival += 1
 
-        for index in list(active):
-            if leave[index] <= time + _TIME_EPS:
-                active.discard(index)
-        for index in list(active):
-            if remain[index] <= _REMAIN_EPS:
+        if active:
+            expired = [
+                index
+                for index in active
+                if leave[index] <= time + _TIME_EPS or remain[index] <= _REMAIN_EPS
+            ]
+            for index in expired:
                 active.discard(index)
 
         allocation: dict[int, float] = {}
         if active:
+            capacity = connection_kw
+            if background is not None:
+                slot = math.floor((time - bg_start) * 2.0 + 1e-9)
+                capacity = connection_kw - bg_values[slot]
+                if capacity < 0.0:
+                    capacity = 0.0
             active_list = list(active)
-            if rule == "share":
+            if len(active_list) == 1:
+                index = active_list[0]
+                if six_amp and capacity < minimum_power_kw(power[index]) - _ENERGY_EPS:
+                    allocation = {index: 0.0}
+                else:
+                    allocation = {index: min(power[index], capacity)}
+            elif rule == "share":
                 if six_amp:
                     allocation = _allocate_share_six(
-                        active_list, connection_kw, power, arrive, leave, received
+                        active_list, capacity, power, arrive, leave, received
                     )
                 else:
-                    shared = _waterfill([power[i] for i in active_list], connection_kw)
+                    shared = _waterfill([power[i] for i in active_list], capacity)
                     allocation = {index: shared[j] for j, index in enumerate(active_list)}
             elif rule == "first":
                 order = sorted(active_list, key=lambda i: (arrive[i], leave[i], i))
-                allocation = _allocate_priority(order, connection_kw, power, six_amp)
+                allocation = _allocate_priority(order, capacity, power, six_amp)
             else:
                 order = sorted(active_list, key=lambda i: (order_leave[i], arrive[i], leave[i], i))
-                allocation = _allocate_priority(order, connection_kw, power, six_amp)
+                allocation = _allocate_priority(order, capacity, power, six_amp)
 
         total_now = sum(allocation.values())
         if total_now > peak_total:
@@ -325,10 +387,11 @@ def simulate(
         )
 
         next_time = arrive[arrivals[next_arrival]] if next_arrival < count else math.inf
+        allocation_get = allocation.get
         for index in active:
             if leave[index] < next_time:
                 next_time = leave[index]
-            draw = allocation.get(index, 0.0)
+            draw = allocation_get(index, 0.0)
             if draw > 0.0:
                 fill_time = time + remain[index] / draw
                 if fill_time < next_time:
@@ -337,6 +400,11 @@ def simulate(
             renewal = time + RENEW_HOURS
             if renewal < next_time:
                 next_time = renewal
+        if background is not None and active:
+            step = (time - bg_start) * 2.0
+            border = bg_start + (math.floor(step + 1e-9) + 1) * 0.5
+            if border < next_time:
+                next_time = border
 
         if not math.isfinite(next_time):
             break

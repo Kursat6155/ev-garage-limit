@@ -32,14 +32,19 @@
   <section class="controls panel" aria-labelledby="controls-title">
     <h2 id="controls-title" class="sr-only">Cable size and charging rule</h2>
     <div class="control-row">
-      <label for="cable">Cable size: <output id="cable-value" for="cable">24 kW</output></label>
-      <input type="range" id="cable" min="8" max="70" step="1" value="24" aria-describedby="rule-explain">
+      <label for="cable"><span id="cable-label">Cable size:</span> <output id="cable-value" for="cable">24 kW</output></label>
+      <input type="range" id="cable" min="8" max="70" step="1" value="24" aria-describedby="rule-explain building-peak">
+      <p id="building-peak" class="building-note" hidden></p>
     </div>
     <div class="rule-group" role="group" aria-label="Charging rule">
       <button type="button" class="rule-btn" data-rule="plug" aria-pressed="false">Everyone at once</button>
       <button type="button" class="rule-btn" data-rule="share" aria-pressed="true">Share equally</button>
       <button type="button" class="rule-btn" data-rule="first" aria-pressed="false">First come, first served</button>
       <button type="button" class="rule-btn" data-rule="leaving" aria-pressed="false">Leaving first</button>
+    </div>
+    <div class="mode-group" role="group" aria-label="What shares the connection">
+      <button type="button" class="mode-btn" data-mode="cars" aria-pressed="true">Cars only</button>
+      <button type="button" class="mode-btn" data-mode="building" aria-pressed="false">Behind a building of 40 homes</button>
     </div>
     <p id="rule-explain" class="rule-explain">All parked cars get the same power; unused share from a slower charger goes to the others.</p>
     <p id="working" class="working" role="status" hidden>Working…</p>
@@ -78,16 +83,17 @@
       </div>
     </div>
     <div class="week-legend" aria-label="Week chart legend">
-      <span><i class="swatch swatch-area"></i> Total garage power</span>
-      <span><i class="swatch swatch-cable"></i> Cable size</span>
-      <span><i class="swatch swatch-plug"></i> Everyone at once</span>
+      <span id="legend-homes" hidden><i class="swatch swatch-homes"></i> Homes (40-home building)</span>
+      <span><i class="swatch swatch-area"></i> <span id="legend-power">Total garage power</span></span>
+      <span><i class="swatch swatch-cable"></i> <span id="legend-cable">Cable size</span></span>
+      <span><i class="swatch swatch-plug"></i> <span id="legend-plug">Everyone at once</span></span>
       <span><i class="swatch swatch-bar"></i> Parked; blue rises as it charges</span>
       <span><i class="swatch swatch-short">!</i> Left short</span>
     </div>
     <div class="week-card">
       <div class="week-scroll" id="week-scroll">
         <div class="week-inner">
-          <svg id="power-chart" class="power-chart" viewBox="0 0 820 190" role="img" aria-label="Garage power over the selected week"></svg>
+          <svg id="power-chart" class="power-chart" viewBox="0 0 820 190" width="820" height="190" role="img" aria-label="Garage power over the selected week"></svg>
           <div id="cars-chart" class="cars-chart" role="group" aria-label="Cars parked during the selected week"></div>
         </div>
       </div>
@@ -112,13 +118,15 @@
 
   <section class="why" aria-labelledby="why-title">
     <h2 id="why-title">Why does knowing the leaving time matter?</h2>
-    <p>Most cars stay parked overnight and could wait hours for their share of the cable. About one session in ten has no time to spare: its stay is barely longer than the time it needs at its own charger power. Sharing equally gives a patient car and a hurried car the same power. Knowing when each car leaves tells the garage which cars can wait and which must charge first. Even so, sharing 24 kW equally still delivers 99.8&nbsp;% of the energy.</p>
+    <p>Most cars stay parked overnight and could wait hours for their share of the cable. About one session in ten has no time to spare: its stay is barely longer than the time it needs at its own charger power. Sharing equally gives a patient car and a hurried car the same power. Knowing when each car leaves tells the garage which cars can wait and which must charge first. Even so, sharing 24 kW equally still delivers 99.8&nbsp;% of the energy. With a building, charging everyone at once needs a connection of about twice the building's own peak; leaving first needs only about 13&nbsp;% more than that peak (middle of 20 sample buildings).</p>
   </section>
 </main>
 
 <footer>
-  <p>A replay of past sessions, not a design tool. Building load, phases, losses and slower charging near a full battery are not included. Car power is estimated by the dataset's authors.</p>
+  <p>A replay of past sessions, not a design tool. Phases, losses and slower charging near a full battery are not included. Car power is estimated by the dataset's authors.</p>
+  <p>The homes are from London (2013), the cars from Norway (2018 to 2020), joined by calendar; they were not measured in one building.</p>
   <p>Data: Sørensen et al. (2024), <em>Data in Brief</em> 57, 110883, CC BY 4.0. Files: <a href="https://doi.org/10.5281/zenodo.13896176">doi:10.5281/zenodo.13896176</a>. Changes made: sessions without a departure time or predicted power removed; user names replaced by car numbers; columns renamed; car power raised where needed to fit the stay.</p>
+  <p>Building data: Low Carbon London smart meter data, UK Power Networks, refactored by S. Tindemans, CC BY 4.0, <a href="https://doi.org/10.4121/fbbe775b-48d8-469f-a39b-b64488bfd6fd">https://doi.org/10.4121/fbbe775b-48d8-469f-a39b-b64488bfd6fd</a>.</p>
   <p class="links">
     <a href="https://github.com/Kursat6155/ev-garage-limit">Source code and Python model</a>
     <a href="https://github.com/Kursat6155/ev-garage-limit/blob/main/docs/METHOD.md">Method (METHOD.md)</a>

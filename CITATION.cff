@@ -5,7 +5,7 @@ title: "ev-garage-limit: How much grid does a garage full of electric cars need?
 authors:
   - family-names: Deniz
     given-names: Kürşat
-version: 0.1.0
+version: 0.2.0
 date-released: 2026-12-29
 repository-code: "https://github.com/Kursat6155/ev-garage-limit"
 license: MIT

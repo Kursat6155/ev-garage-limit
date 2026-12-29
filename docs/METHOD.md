@@ -1,6 +1,6 @@
 # Method
 
-This document moves from the idea in plain words to the event-driven replay, the exact linear-programming bound, and four exercises with answers. Prerequisites: basic algebra, integrals and Python. Inline symbols are written as `code`; display formulas are in `math` blocks.
+This document moves from the idea in plain words to the event-driven replay, the exact linear-programming bound, the building background, and five exercises with answers. Prerequisites: basic algebra, integrals and Python. Inline symbols are written as `code`; display formulas are in `math` blocks.
 
 ## 1. The idea in plain words
 
@@ -172,3 +172,55 @@ The study in `results/study.json` replays all 12 garages, sweeps connection size
 **Exercise 4.** A single car has 11 kW car limit, requests 20 kWh and stays 10 h. What connection is needed under equal share without and with the 6 A minimum?
 
 *Answer.* Without the 6 A minimum, the average need is `20 / 10 = 2` kW; at `C = 2` kW the car receives 2 kW for 10 h, so the needed connection is 2.0 kW. With the 6 A minimum, a car above 8 kW has `m = 4.14` kW. Any connection below 4.14 kW leaves the car waiting with zero power, so the needed connection is 4.14 kW. Once admitted at 4.14 kW, the car fills in `20 / 4.14 = 4.83` h and then stops drawing.
+
+## 10. The garage behind a building
+
+The garage of Sections 1 to 9 stands alone. Now a building of homes shares the same connection. Let `d(t)` be the building demand in kW, constant within each half hour, and let `C` be the shared connection. Homes are served first, so the power available to the cars is
+
+```math
+C_{\mathrm{cars}}(t) = \max(0, C - d(t)), \qquad p_i(t) \le P_i, \qquad \sum_i p_i(t) \le C_{\mathrm{cars}}(t)
+```
+
+The replay of Section 4 adds every half-hour border as an event, so the allocation stays constant between events. Without a background, or with `d(t) = 0`, the replay is unchanged. The connection must satisfy `C >= max d(t)`. `plug_and_charge` with a background is
+
+```math
+C_{\mathrm{plug}} = \max_t \left( d(t) + \sum_i p_i^{\mathrm{uncontrolled}}(t) \right)
+```
+
+where each car draws its maximum power from arrival until full. The LP of Section 7 adds the half-hour borders to its time grid and, on every interval where at least one car is parked, replaces `sum over i of p_ik <= C` by
+
+```math
+\sum_i p_{ik} \le C - d_k, \qquad C \ge \max_t d(t)
+```
+
+Only intervals where cars are parked carry that constraint. `needed` bisects over the same replay with `C` at least the building peak.
+
+### Hand example
+
+One car stays for two half hours, from hour 0 to hour 1, asks for 2 kWh and can take 3 kW. The homes draw 3 kW in the first half hour and 1 kW in the second. At `C = 4` kW, the car receives 1 kW for 0.5 h and then 3 kW for 0.5 h:
+
+```math
+D = 0.5 \times 1 + 0.5 \times 3 = 2 \text{ kWh}
+```
+
+In general, for `3 <= C <= 4`, the available energy is `0.5 (C - 3) + 0.5 (C - 1) = C - 2`, which reaches 2 kWh only at `C = 4` kW. This is above the 3 kW peak of the homes, so the needed connection is 4 kW. At that connection the whole connection is used in both half hours: 3 + 1 = 4 kW and then 1 + 3 = 4 kW. With everyone at once, the car draws 3 kW at hour 0 and the total is 3 + 3 = 6 kW. The best possible connection is also 4 kW, because the car must receive its 2 kWh under the same two half-hour limits.
+
+### Calendar mapping
+
+The homes are half-hourly London smart-meter demand for 2013 and the cars are Norwegian sessions from 2018 to 2020. They are joined by calendar, not measured in one building. Local garage time `t` maps to the London table by shifting back 261 weeks in 2018, 313 weeks in 2019 and 365 weeks in 2020. For example, 2019-01-14 is a Monday that maps to Monday 2013-01-14. Then the London local clock is converted to GMT by moving one hour earlier while British Summer Time holds, that is for GMT instants from 2013-03-31 01:00 inclusive to before 2013-10-27 01:00. For example, 2019-07-01 18:00 local time maps to 17:00 GMT. The row in the 17,520-row table is
+
+```math
+r = \left\lfloor \frac{\text{seconds since 2013-01-01 00:00 GMT}}{1800} \right\rfloor \bmod 17520
+```
+
+The mapping covers local half hours from 2018-11-12 00:00 to 2020-02-08 00:00; times outside that range raise `ValueError`.
+
+### Why a time window gives a valid bound
+
+The full LP over fifteen months is large. For the study, leaving-first is replayed at 0.3 kW below its needed connection. For every session that then misses more than `1e-6` kWh, all sessions arriving within 60 h of it form one window `W`. Any feasible schedule for the whole record uses connection `C`, meets every session's energy within its stay and respects every instantaneous limit. Restricting that schedule to the sessions in `W` is feasible for the LP on `W`, so the optimal LP value of `W` cannot exceed `C`. Each window is therefore a valid lower bound for the whole record, and the largest window value is also a lower bound. Sessions outside `W` are omitted, so the window bound can be below the full-record LP value.
+
+### Exercise 5
+
+One car stays for one hour (two half hours), asks for 2 kWh and can take at most 3 kW. The homes draw 2 kW in the first half hour and 1 kW in the second. What connection is needed, what is the peak with everyone at once, and what is the best possible connection?
+
+*Answer.* For `2 <= C <= 4`, the car can draw `C - 2` kW in the first half hour and `C - 1` kW in the second, so its energy is `0.5 (C - 2) + 0.5 (C - 1) = C - 1.5` kWh. This reaches 2 kWh at `C = 3.5` kW, where the car gets 1.5 kW then 2.5 kW, both below its 3 kW limit, and 3.5 kW is above the 2 kW homes peak. The needed connection is 3.5 kW. With everyone at once the car draws 3 kW while the homes draw 2 kW, so the peak is 5 kW. The best possible connection is also 3.5 kW because the car's 2 kWh requirement gives the same lower bound.
